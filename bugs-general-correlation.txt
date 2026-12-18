@@ -1,0 +1,76 @@
+model {
+
+  # LKJ shape parameter
+  # eta and K are supplied as data
+
+  # Beta distribution parameters
+  for (j in 1:(K-1)) {
+    a[j] <- eta + (K-j-1)/2
+  }
+
+  # Generate independent partial correlations
+  for (i in 2:K) {
+    for (j in 1:(i-1)) {
+
+      u[i,j] ~ dbeta(a[j], a[j])
+
+      z[i,j] <- 2*u[i,j] - 1
+
+      s[i,j] <- sqrt(1 - z[i,j]*z[i,j])
+
+    }
+  }
+
+  # Construct the Cholesky factor L
+  L[1,1] <- 1
+
+  for (i in 2:K) {
+
+    # Initial cumulative product
+    q[i,1] <- 1
+
+    for (j in 1:(i-1)) {
+
+      # Off-diagonal elements
+      L[i,j] <- q[i,j] * z[i,j]
+
+      # Update cumulative product
+      q[i,j+1] <- q[i,j] * s[i,j]
+
+    }
+
+    # Diagonal elements
+    L[i,i] <- q[i,i]
+
+  }
+
+  # Set upper triangular elements to zero
+  for (i in 1:(K-1)) {
+    for (j in (i+1):K) {
+      L[i,j] <- 0
+    }
+  }
+
+# Construct the correlation matrix R = L %*% t(L)
+for (i in 1:K) {
+  for (j in 1:K) {
+
+    # Initialize the sum
+    Rsum[i,j,1] <- L[i,1] * L[j,1]
+
+    # Accumulate the remaining products
+    for (k in 2:K) {
+      Rsum[i,j,k] <- Rsum[i,j,k-1] +
+                     L[i,k] * L[j,k]
+    }
+
+    # Assign the final sum to R
+    R[i,j] <- Rsum[i,j,K]
+  }
+}
+
+}
+
+## data
+
+list(K=4, eta=1)
